@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Merry Christmas, Bella</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Noto+Serif+SC:wght@300;400&display=swap">&family=Noto+Serif+SC:wght@300;400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Noto+Serif+SC:wght@300;400&display=swap">
 <style>
   *{box-sizing:border-box}
   html,body{height:100%}
@@ -16,7 +16,7 @@
   #stage{position:fixed;top:0;left:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
   #stage.dragging{cursor:grabbing}
 
-  /* 暗角，把视线收向树心 */
+  /* 四周压暗 */
   .vignette{
     position:fixed; inset:0; pointer-events:none;
     background:
@@ -115,19 +115,19 @@
 
   var TAU = Math.PI * 2;
 
-  // 正弦查表：每帧每个粒子都要算几次，查表比 Math.sin 快很多
+  // sin 查表，Math.sin 调太多次会卡
   var SIN_N = 2048, SIN_K = SIN_N / TAU;
   var SIN_LUT = new Float32Array(SIN_N);
   for (var si = 0; si < SIN_N; si++) SIN_LUT[si] = Math.sin(si / SIN_K);
   function fsin(a) {
     return SIN_LUT[((a * SIN_K) | 0) & (SIN_N - 1)];
   }
-  var PITCH = -0.22;        // 负角度 = 俯视
+  var PITCH = -0.22;        // 负的是往下看
   var CAM_DIST = 13;
   var CAM_HEIGHT = 6.0;
   var TREE_HEIGHT = 12.0;
 
-  // ================= 颜色 =================
+  // ---------- 颜色 ----------
   function hsl2rgb(h, s, l) {
     h = (((h % 360) + 360) % 360) / 360;
     if (s === 0) return [l * 255, l * 255, l * 255];
@@ -150,7 +150,7 @@
     return PR.length - 1;
   }
 
-  // 树的紫色：6 个色相 × 4 档明度
+  // 树的紫色，6个色相，每个4档亮度
   var HUES = [256, 261, 266, 271, 276, 281];
   var LIGHTS = [0.44, 0.55, 0.66, 0.78];
   var ALPH = [0.18, 0.21, 0.23, 0.25];
@@ -176,7 +176,7 @@
 
   var PAL_N = PR.length;
 
-  // 景深着色：同一颜色出「远 / 中 / 近」三档，远处偏冷偏暗、近处偏亮偏暖
+  // 远、中、近、亮 四档，远的偏蓝偏暗，近的更亮
   var DEPTH_TINT = [
     [0.72, 0.82, 1.12, 0.38],
     [1.00, 1.00, 1.00, 0.78],
@@ -209,9 +209,9 @@
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v);
   }
 
-  // ================= 生成粒子 =================
+  // ---------- 生成粒子 ----------
   var XS, YS, ZS, CI, NP, HEART_START = 0;
-  var AMP, FQP, PHP, TWP;   // 漂浮振幅 / 频率 / 相位 / 闪烁速度
+  var AMP, FQP, PHP, TWP;   // 漂浮和闪烁的参数
 
   function buildScene() {
     var small = Math.min(window.innerWidth, window.innerHeight) < 700 ||
@@ -222,10 +222,10 @@
     var HEART_POINTS = small ? 700 : 950;
 
     var x = [], y = [], z = [], c = [], am = [], fq = [], ph = [], tw = [];
-    var AMP0 = 0.05, TW0 = 1.0;          // 当前区块的漂浮幅度 / 闪烁速度
+    var AMP0 = 0.05, TW0 = 1.0;          // 每一块单独设
     function add(px, py, pz, pc) {
       x.push(px); y.push(py); z.push(pz); c.push(pc);
-      // 只有少数粒子真正“漂浮”，其余幅度很小，树形才稳
+      // 大概22%的点飘得多一点，其他基本不动，不然树形会散
       var flo = Math.random() < 0.22 ? (2.2 + Math.random() * 1.9) : 1;
       am.push(AMP0 * (0.35 + Math.random() * 0.75) * flo);
       fq.push(0.22 + Math.random() * 0.5);
@@ -233,7 +233,7 @@
       tw.push(Math.random() < 0.62 ? TW0 * (0.55 + Math.random() * 1.3) : 0);
     }
 
-    // ---------- 圣诞树：分层枝条 → 螺旋灯带 → 蓬松填充 ----------
+    // ---------- 树：枝条 + 灯带 + 填充 ----------
     var TIERS = small ? 6 : 8;
     var GARLAND_N = Math.round(TREE_POINTS * 0.24);
     var BRANCH_N = Math.round(TREE_POINTS * 0.40);
@@ -248,7 +248,7 @@
       wSum += tierWeight[k];
     }
 
-    // --- 枝条层：每层若干条枝，向斜下方垂，层与层之间留出真实空隙 ---
+    // 枝条，一层一层的，往下垂一点，层之间留缝
     AMP0 = 0.03; TW0 = 0.9;
     for (k = 0; k < TIERS; k++) {
       var hb = (k / (TIERS - 1)) * 0.95;
@@ -261,15 +261,15 @@
         var th = j * TAU / B + tierPhase[k] + (Math.random() - 0.5) * 0.3;
         var len = rBase * (0.5 + Math.random() * 0.45);
         var droop = (0.12 + Math.random() * 0.17) * (0.55 + 0.45 * (1 - hb));
-        var inner = rBase * (0.5 + Math.random() * 0.16);   // 枝条从树干外侧长出来，中心留空
-        var ux = -Math.sin(th), uz = Math.cos(th);   // 枝条的横向方向
-        var yOff = (Math.random() - 0.5) * 0.26;     // 同层枝条高低错开，不排成一条环
+        var inner = rBase * (0.5 + Math.random() * 0.16);   // 中间留空
+        var ux = -Math.sin(th), uz = Math.cos(th);   // 枝的横向
+        var yOff = (Math.random() - 0.5) * 0.26;     // 高度错开一点
 
         for (n = 0; n < perBranch; n++) {
           sp = Math.pow(Math.random(), 0.85);
           r = inner + sp * len;
           ang = th + sp * 0.05 + (Math.random() - 0.5) * 0.06;
-          // 横向散开：枝条有厚度，越到枝尖越蓬松
+          // 越往枝尖越散
           var jit = (Math.random() - 0.5) * (0.2 + 1.0 * sp);
           var yy = yBase + yOff - droop * Math.pow(sp, 1.55) + (Math.random() - 0.5) * (0.1 + 0.34 * sp);
           if (yy < 0.3) yy = 0.3;
@@ -283,7 +283,7 @@
       }
     }
 
-    // --- 螺旋灯带：贴着枝条缠绕，半径轻微进出，像从枝叶间穿过 ---
+    // 螺旋灯带
     AMP0 = 0.02; TW0 = 1.5;
     for (i = 0; i < GARLAND_N; i++) {
       u = Math.random();
@@ -304,10 +304,10 @@
       );
     }
 
-    // --- 蓬松填充：补齐内部空隙；三瓣弱调制打破旋转对称，转动时轮廓会变 ---
+    // 填充，把里面补满，加了点三瓣的起伏，转的时候轮廓不会一样
     AMP0 = 0.055; TW0 = 0.75;
     for (i = 0; i < FILL_N; i++) {
-      // 填充也按层分布：每层靠近层底更密，层与层之间留出缝隙
+      // 也是按层来的
       var tk = Math.min(TIERS - 1, (Math.random() * TIERS) | 0);
       h = (tk + Math.pow(Math.random(), 1.5)) / TIERS * 0.95;
       baseR = Math.pow(1 - h, 1.12) * 4.0;
@@ -316,7 +316,7 @@
       ang = Math.random() * TAU;
       ti = Math.min(TIERS - 1, (h * TIERS) | 0);
       baseR *= 1 + 0.1 * Math.cos(3 * ang + tierPhase[ti]);
-      r = baseR * (0.45 + 0.55 * Math.pow(Math.random(), 0.5));  // 避开轴心，树心留空更有体积感
+      r = baseR * (0.45 + 0.55 * Math.pow(Math.random(), 0.5));  // 中间别太满
       add(
         Math.cos(ang) * r + (Math.random() * 0.18 - 0.09),
         TREE_HEIGHT * h + 0.28 + (Math.random() * 0.18 - 0.09),
@@ -325,7 +325,7 @@
       );
     }
 
-    // --- 地面光环 ---
+    // 地上的光圈
     AMP0 = 0.075; TW0 = 0.6;
     var rings = [4.4, 5.2, 6.1, 7.0];
     for (i = 0; i < GROUND_POINTS; i++) {
@@ -336,7 +336,7 @@
       add(Math.cos(th) * rr, -0.25, Math.sin(th) * rr, pc);
     }
 
-    // --- 空中亮点 ---
+    // 空中的小亮点
     AMP0 = 0.26; TW0 = 1.7;
     for (i = 0; i < STAR_POINTS; i++) {
       add(
@@ -347,7 +347,7 @@
       );
     }
 
-    // --- 树顶 3D 爱心 ---
+    // 树顶的爱心
     AMP0 = 0.018; TW0 = 1.1;
     HEART_START = x.length;
     var scale = 1.02, topY = TREE_HEIGHT + 0.38, count = 0, guard = 0;
@@ -380,7 +380,7 @@
     }
   }
 
-  // ================= 视图状态 =================
+  // ---------- 视图 ----------
   var W = 0, H = 0, DPR = 1, CX = 0, CY = 0, FOCAL = 567, sizeK = 1, bgGrad = null;
   var SX = null, SY = null, SS = null, ORDER = null, COUNTS = null, STARTS = null, KEY = null;
   var angle = 0, vel = 0, dragging = false, lastX = 0;
@@ -405,7 +405,7 @@
     bgGrad = g;
   }
 
-  // 烟花的柔光精灵：和树粒子的辉光同源，风格才统一
+  // 烟花火花的贴图，做法跟树上的光点一样，看着统一
   var sparkSprites = [];
   function makeSparkSprites() {
     var SSZ = 40;
@@ -475,7 +475,7 @@
     b2c.imageSmoothingEnabled = true;
     b2c.imageSmoothingQuality = 'high';
     ctx.imageSmoothingQuality = 'high';
-    if (W < H) {                       // 竖屏：树整体缩小并上移，给底部文案留出暗场
+    if (W < H) {                       // 竖屏树缩小点往上放，下面要放字
       FOCAL = Math.min(H * 0.585, W * 0.86);
       CY = H * 0.45;
     } else {
@@ -489,7 +489,7 @@
     initSnow();
   }
 
-  // ================= 绘制 =================
+  // ---------- 绘制 ----------
   function drawPoints(g, kx, ky, sizeMul, stride) {
     for (var p = 0; p < GROUP_N; p++) {
       var st = STARTS[p], en = STARTS[p + 1];
@@ -522,7 +522,7 @@
     ctx.globalAlpha = 1;
   }
 
-  // ================= 烟花（独立粒子系统，只开在树体轮廓之外） =================
+  // ---------- 烟花 ----------
   var FW_COL = [
     [255, 128, 214], [255, 78, 190], [255, 186, 234],    // 粉
     [196, 112, 255], [162, 84, 255], [216, 168, 255],    // 紫
@@ -551,7 +551,7 @@
     return 6 + ((Math.random() * 2) | 0);
   }
 
-  // 树体在屏幕上的锥形包络：烟花必须落在树冠之外，避免遮挡主体
+  // 大概估个树的轮廓，烟花别炸到树上
   function fwOutside(x, y, R) {
     var top = CY - FOCAL * 0.78, base = CY + FOCAL * 0.64;
     if (y < top - R * 0.5) return true;
@@ -570,13 +570,13 @@
     for (var t = 0; t < 24; t++) {
       var x, y;
       if (small) {
-        // 竖屏：树几乎铺满宽度，烟火放在左右上角的侧空
+        // 竖屏树占满宽度，只能放在上面两边
         x = R * 0.4 + Math.random() * (W - R * 0.8);
         y = H * (0.04 + 0.30 * Math.random());
       } else {
         x = R * 0.3 + Math.random() * (W - R * 0.6);
         y = H * (0.08 + 0.40 * Math.random());
-        if (x < W * 0.30 && y > H * 0.24) continue;      // 让开左侧文案
+        if (x < W * 0.30 && y > H * 0.24) continue;      // 左边有字，躲开
       }
       if (!fwOutside(x, y, R)) continue;
       fwRockets.push({
@@ -596,7 +596,7 @@
     if (fwParts.length + n > fwBudget()) return;
     fwFlashes.push({ x: x, y: y, t: 0, dur: 0.20, r: R * 0.05 });
     fwFlashes.push({ x: x, y: y, t: 0, dur: 0.60, r: R, ring: 1 });
-    // 爆点余烬：让中心继续亮着，不会一炸就留下空洞
+    // 中间补几个点，不然炸完中心是空的
     for (var ci = 0; ci < (small ? 10 : 16); ci++) {
       var ca2 = Math.random() * TAU, cv2 = R * 0.10 * Math.random();
       fwParts.push({
@@ -613,7 +613,7 @@
       var rc = rj % 8 === 0 ? 6 + ((Math.random() * 2) | 0) : (rj % 3 === 0 ? second : main);
       for (var pj = 0; pj < per; pj++) {
         var f0 = (pj + 0.55 + Math.random() * 0.7) / per;
-        // 同一条射线上速度递增 → 拉出放射状光条，而不是散成一片
+        // 一条线上越靠外速度越大，这样是放射的光条
         var sp = R * (0.22 + 1.55 * f0) * (0.90 + Math.random() * 0.22);
         var ttl = (0.85 + Math.random() * 0.55) * (1.15 - f0 * 0.35);
         var core = pj === 0 && Math.random() < 0.5;
@@ -635,7 +635,7 @@
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 1;
 
-    // 引信上升 + 拖尾
+    // 上升的火箭和尾巴
     for (var i = fwRockets.length - 1; i >= 0; i--) {
       var rk = fwRockets[i];
       rk.t += dt;
@@ -650,7 +650,7 @@
       }
     }
 
-    // 爆闪：一圈快速扩散的柔光
+    // 爆炸时的闪光
     for (i = fwFlashes.length - 1; i >= 0; i--) {
       var fl = fwFlashes[i];
       fl.t += dt;
@@ -676,7 +676,7 @@
       }
     }
 
-    // 爆炸粒子：扩散 + 空气阻力减速 + 微重力 + 淡出
+    // 火花：越飞越慢，稍微往下掉，慢慢淡掉
     var drag = Math.pow(0.35, dt);
     for (i = fwParts.length - 1; i >= 0; i--) {
       var q = fwParts[i];
@@ -694,7 +694,7 @@
       if (al < 0.02) continue;
       var sp2 = sparkSprites[q.c];
       var d = q.sz * 6.2 * sizeK * (0.55 + 0.45 * k);
-      // 短拖尾：沿速度反方向补两团更淡的光
+      // 后面拖三个越来越淡的小点
       var tl = k * 0.075;
       var tx = q.vx * tl, ty = q.vy * tl;
       ctx.globalAlpha = al * 0.44;
@@ -708,7 +708,7 @@
     }
     ctx.globalAlpha = 1;
 
-    // 节奏：控量，避免拖慢整体帧率
+    // 控制数量，太多会掉帧
     fwTimer -= dt;
     if (fwTimer <= 0) {
       if (fwParts.length < fwBudget() * 0.55 && fwRockets.length < 2) fwLaunch();
@@ -734,9 +734,9 @@
     var cp = Math.cos(PITCH), sp = Math.sin(PITCH);
     var i, px, py, pz, s;
 
-    // --- 投影 ---
+    // 投影
     for (i = 0; i < NP; i++) {
-      // —— 漂浮：每个粒子有自己的幅度、频率、相位，幅度小的贴着树、幅度大的慢慢游走 ——
+      // 漂浮，每个点参数都不一样
       var ph0 = PHP[i];
       var aw = timeAcc * FQP[i] + ph0;
       var av = AMP[i];
@@ -746,7 +746,7 @@
 
       var xz, zz;
       if (i >= HEART_START) {
-        xz = x0; zz = z0;              // 爱心 billboard，始终正面朝人
+        xz = x0; zz = z0;              // 爱心不转，一直对着屏幕
       } else {
         xz = x0 * ca - z0 * sa;
         zz = x0 * sa + z0 * ca;
@@ -760,7 +760,7 @@
       if (px < -80 || px > W + 80 || py < -80 || py > H + 80) { SS[i] = 0; continue; }
       SX[i] = px; SY[i] = py;
 
-      // —— 闪烁：亮度靠尺寸呼吸 + 到峰值时换用更亮的着色档 ——
+      // 闪烁：大小变一变，到最亮时换成更亮的那档颜色
       var tsp = TWP[i];
       var pulse = tsp > 0 ? fsin(timeAcc * tsp + ph0 * 2.3) : 0;
       s = (3.75 - pz * 0.135) * 1.55 * sizeK * (1 + 0.16 * pulse);
@@ -768,7 +768,7 @@
       KEY[i] = (pulse > 0.92 ? 3 : (pz < 11 ? 2 : (pz < 14.2 ? 1 : 0))) * PAL_N + CI[i];
     }
 
-    // --- 按颜色分组（计数排序，O(n)） ---
+    // 按颜色分组，计数排序，这样 fillStyle 不用一直换
     COUNTS.fill(0);
     for (i = 0; i < NP; i++) if (SS[i] > 0) COUNTS[KEY[i]]++;
     var acc = 0;
@@ -779,21 +779,21 @@
       if (SS[i] > 0) ORDER[COUNTS[KEY[i]]++] = i;
     }
 
-    // --- 背景 ---
+    // 背景
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, H);
 
-    // --- 烟花（画在树粒子之前，处于树的后方，不遮挡主体） ---
+    // 烟花先画，在树后面
     drawFireworks(dt);
 
-    // --- 主体粒子 ---
+    // 树
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 1;
     drawPoints(ctx, 1, 1, 1, 1);
 
-    // --- 多尺度辉光：把画面缩小再叠加回去 ---
+    // 发光：画面缩小再叠回来，糊一层
     b1c.clearRect(0, 0, b1.width, b1.height);
     b1c.drawImage(cv, 0, 0, b1.width, b1.height);
     b2c.clearRect(0, 0, b2.width, b2.height);
@@ -806,13 +806,13 @@
     ctx.drawImage(b2, 0, 0, W, H);
     ctx.globalAlpha = 1;
 
-    // --- 前景雪花 ---
+    // 雪花最后画
     drawSnow(dt, timeAcc);
 
     requestAnimationFrame(render);
   }
 
-  // ================= 交互 =================
+  // ---------- 拖动 ----------
   function onDown(e) {
     dragging = true;
     lastX = e.clientX;
@@ -841,7 +841,7 @@
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
 
-  // ================= 启动 =================
+  // ---------- 开始 ----------
   buildScene();
   buildBuffers();
   makeFlakeSprite();
